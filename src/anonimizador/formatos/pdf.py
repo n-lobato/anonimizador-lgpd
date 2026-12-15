@@ -113,11 +113,11 @@ def _texto_da_pagina(page, opcoes: Opcoes, avisos: list[str], numero: int,
                 tp = _textpage_ocr(page, opcoes, completo=digitalizada or sempre_ocr)
                 usou_ocr = True
             except ErroFormato as e:
-                avisos.append(f"Página {numero}: {e}")
-            except Exception as e:  # erro do motor de OCR
-                avisos.append(f"Página {numero}: falha no OCR ({e}).")
+                avisos.append(f"ATENÇÃO: não foi possível ler a página {numero} por OCR. {e}")
+            except Exception:  # erro do motor de OCR
+                avisos.append(f"ATENÇÃO: falha no OCR da página {numero}. Revise a imagem.")
         elif digitalizada:
-            avisos.append(f"Página {numero} parece digitalizada (imagem) e o OCR está desligado: "
+            avisos.append(f"ATENÇÃO: a página {numero} parece digitalizada (imagem) e o OCR está desligado: "
                           "dados nessa página NÃO foram anonimizados.")
     if tp is not None:
         dados = page.get_text("rawdict", textpage=tp)

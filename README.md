@@ -204,7 +204,7 @@ anonimizador-cli.exe pasta --remover-imagens  # tira as imagens do Word e do Exc
 anonimizador-cli.exe --help
 ```
 
-A linha de comando não tem a tela de revisão: serve para lotes e automação, não como prova de que os documentos estão anonimizados. O código de saída ajuda a automatizar a conferência: **0** quando tudo correu bem, **1** quando não havia nenhum arquivo suportado, **2** quando algum arquivo deu erro e **3** quando as cópias foram geradas, mas algum arquivo tem aviso de ATENÇÃO (OCR que não leu, imagem que não pôde ser analisada ou dado original encontrado na verificação final). Esses devem ser revistos antes de qualquer envio.
+A linha de comando não tem a tela de revisão: serve para lotes e automação, não como prova de que os documentos estão anonimizados. O código de saída ajuda a automatizar a conferência: **0** quando tudo correu bem, **1** quando não havia nenhum arquivo suportado, **2** quando algum arquivo deu erro e **3** quando as cópias foram geradas, mas algum arquivo tem aviso de ATENÇÃO (por exemplo, página digitalizada com OCR desligado ou indisponível, imagem que não pôde ser analisada ou dado original encontrado na verificação final). Esses devem ser revistos antes de qualquer envio.
 
 ## Configurações e lista de termos
 

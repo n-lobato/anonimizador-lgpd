@@ -53,6 +53,49 @@ def test_alerta_sai_com_tres(pasta, capsys, monkeypatch):
     assert "revise esses primeiro" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize(("digitalizado", "falha_ocr", "codigo"), [
+    (True, False, 3),
+    (False, False, 0),
+    (True, True, 3),
+])
+def test_cli_pdf_sinaliza_leitura_incompleta(tmp_path, capsys, monkeypatch,
+                                           digitalizado, falha_ocr, codigo):
+    fitz = pytest.importorskip("pymupdf")
+    from anonimizador.formatos import pdf
+
+    entrada = tmp_path / "peticao.pdf"
+    destino = tmp_path / "saida"
+    with fitz.open() as original:
+        pg = original.new_page()
+        pg.insert_text((55, 120), FRASE, fontsize=12)
+        if digitalizado:
+            with fitz.open() as scan:
+                raster = scan.new_page(width=pg.rect.width, height=pg.rect.height)
+                raster.insert_image(raster.rect, pixmap=pg.get_pixmap(dpi=150))
+                scan.save(entrada)
+        else:
+            original.save(entrada)
+
+    args = [str(entrada), "-o", str(destino)]
+    if falha_ocr:
+        def indisponivel(*args, **kwargs):
+            raise pdf.ErroFormato("OCR indisponível para o teste.")
+
+        monkeypatch.setattr(pdf, "_textpage_ocr", indisponivel)
+    else:
+        args.append("--sem-ocr")
+
+    assert cli.main(args) == codigo
+    assert len(list(destino.glob("*.pdf"))) == 1
+    out = capsys.readouterr().out
+    if digitalizado:
+        assert "página 1" in out and "ATENÇÃO" in out
+        assert "revise esses primeiro" in out
+        assert ("OCR indisponível" if falha_ocr else "OCR está desligado") in out
+    else:
+        assert "ATENÇÃO" not in out
+
+
 def test_apenas_analisar_nao_grava_nada(pasta, capsys):
     assert cli.main([str(pasta), "--apenas-analisar"]) == 0
     assert not (pasta / PASTA_SAIDA_PADRAO).exists()
