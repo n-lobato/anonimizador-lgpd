@@ -457,9 +457,18 @@ class JanelaPrincipal(QMainWindow):
         avisos = sum(len(a.avisos) for a in s.arquivos)
         caixa = QMessageBox(self)
         caixa.setWindowTitle("Concluído")
-        caixa.setText(f"{len(ok)} arquivo(s) anonimizado(s)." + (f" {erros} com erro." if erros else "")
+        caixa.setText(f"{len(ok)} cópia(s) gerada(s)." + (f" {erros} com erro." if erros else "")
                       + (f"\n{avisos} aviso(s): veja o registro na janela." if avisos else ""))
-        caixa.setInformativeText("Confira os arquivos gerados antes de compartilhá-los.")
+        if ok:
+            mensagem = "Confira as cópias antes de compartilhá-las."
+            formatos_com_imagens = {".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp"}
+            if not self.cfg.remover_imagens:
+                formatos_com_imagens.update({".docx", ".xlsx"})
+            if any(a.saida.suffix.lower() in formatos_com_imagens for a in ok):
+                mensagem += ("\n\nA verificação final não relê imagens, mesmo quando o OCR foi usado "
+                             "na análise. Revise visualmente as imagens e as páginas digitalizadas "
+                             "das cópias geradas.")
+            caixa.setInformativeText(mensagem)
         abrir = caixa.addButton("Abrir pasta", QMessageBox.ButtonRole.AcceptRole) if ok else None
         caixa.addButton("Fechar", QMessageBox.ButtonRole.RejectRole)
         caixa.exec()
