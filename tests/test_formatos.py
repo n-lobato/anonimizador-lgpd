@@ -448,6 +448,63 @@ def test_pdf_digitalizado_com_ocr(tmp_path, monkeypatch):
 
 
 @precisa_pdf
+@pytest.mark.parametrize("rotacao", [0, 90, 180, 270])
+def test_pdf_digitalizado_girado_anonimiza_e_preserva_a_orientacao(tmp_path, rotacao):
+    from anonimizador.formatos.ocr import localizar_tessdata
+
+    if not localizar_tessdata("por"):
+        pytest.skip("dados do Tesseract (por.traineddata) não encontrados")
+    nome, cpf = "Maria Aparecida Souza", "529.982.247-25"
+    caminho = tmp_path / "escaneado.pdf"
+    with fitz.open() as desenho, fitz.open() as doc:
+        pg = desenho.new_page(width=510, height=540)
+        pg.insert_text((55, 120), f"Requerente: {nome}", fontsize=24)
+        pg.insert_text((55, 185), f"CPF {cpf}", fontsize=24)
+        pg.insert_text((55, 240), "Texto de controle da revisão", fontsize=24)
+        scan = doc.new_page(width=510, height=540)
+        scan.insert_image(scan.rect, pixmap=pg.get_pixmap(dpi=200))
+        scan.set_rotation(rotacao)
+        doc.save(caminho)
+
+    s = _rodar([caminho])
+    arq = s.arquivos[0]
+    assert not arq.erro, arq.erro
+    assert {"PESSOA", "CPF"} <= {e.tipo for e in s.registro.entidades.values() if e.ativo}
+    with fitz.open(arq.saida) as doc:
+        pg = doc[0]
+        assert pg.rotation == rotacao
+        # Confira os pixels da cópia com o texto na posição de leitura.
+        pg.set_rotation(0)
+        tp = pg.get_textpage_ocr(language="por", dpi=300, full=True,
+                                 tessdata=localizar_tessdata("por"))
+        texto = pg.get_text(textpage=tp).casefold()
+        assert "texto de controle" in texto
+        assert "aparecida" not in texto and "529.982" not in texto
+    with fitz.open(caminho) as doc:
+        assert doc[0].rotation == rotacao
+
+
+@precisa_pdf
+def test_pdf_digitalizado_girado_sem_texto_gera_alerta(tmp_path):
+    from anonimizador.formatos.ocr import localizar_tessdata
+
+    if not localizar_tessdata("por"):
+        pytest.skip("dados do Tesseract (por.traineddata) não encontrados")
+    caminho = tmp_path / "sem-texto.pdf"
+    with fitz.open() as desenho, fitz.open() as doc:
+        pg = desenho.new_page(width=240, height=280)
+        scan = doc.new_page(width=240, height=280)
+        scan.insert_image(scan.rect, pixmap=pg.get_pixmap(dpi=150))
+        scan.set_rotation(90)
+        doc.save(caminho)
+
+    s = _rodar([caminho])
+    arq = s.arquivos[0]
+    assert arq.saida and arq.saida.exists()
+    assert any(av.startswith("ATENÇÃO:") and "página 1" in av for av in arq.avisos)
+
+
+@precisa_pdf
 def test_releitura_pdf_sinaliza_texto_visivel_sem_expor_o_dado(tmp_path):
     from anonimizador.formatos.ocr import localizar_tessdata
     from anonimizador.residuos import procurar_pdf_ocr
