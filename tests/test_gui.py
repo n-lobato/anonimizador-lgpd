@@ -79,7 +79,7 @@ def test_conclusao_avisa_quando_a_copia_pode_conter_imagens(
     assert len(mensagens) == 1
     titulo, informacao = mensagens[0]
     assert "cópia(s) gerada(s)" in titulo
-    assert ("A verificação final não relê imagens" in informacao) is mostra_aviso
+    assert ("A verificação final não cobre todas as imagens" in informacao) is mostra_aviso
     assert bool(informacao) is bool(extensao)
     j.close()
     j.deleteLater()

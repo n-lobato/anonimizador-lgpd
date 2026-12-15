@@ -465,9 +465,9 @@ class JanelaPrincipal(QMainWindow):
             if not self.cfg.remover_imagens:
                 formatos_com_imagens.update({".docx", ".xlsx"})
             if any(a.saida.suffix.lower() in formatos_com_imagens for a in ok):
-                mensagem += ("\n\nA verificação final não relê imagens, mesmo quando o OCR foi usado "
-                             "na análise. Revise visualmente as imagens e as páginas digitalizadas "
-                             "das cópias geradas.")
+                mensagem += ("\n\nA verificação final não cobre todas as imagens. No PDF, a releitura "
+                             "por OCR procura somente dados já identificados nas páginas analisadas por OCR. "
+                             "Revise visualmente as imagens e as páginas digitalizadas das cópias.")
             caixa.setInformativeText(mensagem)
         abrir = caixa.addButton("Abrir pasta", QMessageBox.ButtonRole.AcceptRole) if ok else None
         caixa.addButton("Fechar", QMessageBox.ButtonRole.RejectRole)

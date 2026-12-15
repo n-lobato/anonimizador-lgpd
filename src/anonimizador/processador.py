@@ -10,6 +10,7 @@ from typing import Callable
 from .config import Configuracao, Termos
 from .deteccao.detector import Detector
 from .residuos import procurar as procurar_residuos
+from .residuos import procurar_pdf_ocr
 from .formatos import EXTENSOES, NAO_SUPORTADOS, ErroFormato, extensao_saida, modulo_para
 from .registro import Registro, Substituidor
 
@@ -194,6 +195,12 @@ class Sessao:
                 arq.avisos += mod.anonimizar(str(arq.caminho), str(destino), subst, opcoes, arq.cache)
                 arq.saida, arq.status = destino, "anonimizado"
                 arq.avisos += procurar_residuos(destino, self.registro)
+                if destino.suffix.lower() == ".pdf" and opcoes.ocr and arq.cache:
+                    paginas = [j for j, pagina in enumerate(arq.cache) if pagina.ocr]
+                    if paginas:
+                        if progresso:
+                            progresso(i, len(validos), f"Conferindo OCR em {arq.caminho.name}")
+                        arq.avisos += procurar_pdf_ocr(destino, self.registro, opcoes, paginas, cancelado)
             except ErroFormato as e:
                 arq.erro, arq.status = str(e), "erro"
                 destino.unlink(missing_ok=True)

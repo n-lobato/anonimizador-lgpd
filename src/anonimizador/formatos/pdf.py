@@ -78,6 +78,18 @@ def _textpage_ocr(page, opcoes: Opcoes, completo: bool):
         return page.get_textpage_ocr(language=opcoes.idioma_ocr, dpi=opcoes.dpi_ocr, full=completo)
 
 
+def reler_pagina_ocr(page, opcoes: Opcoes) -> str:
+    """Lê os pixels renderizados da cópia, sem confiar na camada de texto."""
+    from math import ceil
+
+    from .limites import PIXELS_MAX
+    escala = opcoes.dpi_ocr / 72
+    if ceil(page.rect.width * escala) * ceil(page.rect.height * escala) > PIXELS_MAX:
+        raise ErroFormato("página grande demais para a releitura por OCR.")
+    tp = _textpage_ocr(page, opcoes, completo=True)
+    return page.get_text("text", textpage=tp)
+
+
 def _texto_da_pagina(page, opcoes: Opcoes, avisos: list[str], numero: int,
                      sempre_ocr: bool = False) -> PaginaTexto:
     f = fitz()

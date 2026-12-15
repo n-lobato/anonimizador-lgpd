@@ -179,6 +179,7 @@ Se o [spaCy](https://spacy.io) com um modelo em português estiver instalado (ve
 - No Windows, o motor do OCR não abre os dados de idioma num caminho com acento (por exemplo, o programa portátil dentro de "Área de Trabalho" ou um usuário "João"). Desde a versão 1.4.0 o programa contorna isso sozinho, usando o nome curto da pasta ou uma cópia dos dados em `C:\ProgramData\AnonimizadorLGPD`. Nas versões anteriores, o OCR nesses casos não lia nada e o programa não avisava. Se o OCR mesmo assim não conseguir ler, o programa avisa em vez de dizer que não encontrou dados.
 - No PDF, quando o nome é curto e o código não cabe na tarja, ela fica só preta. A correspondência continua no relatório.
 - O OCR depende da qualidade da digitalização. Documentos tortos, manuscritos ou de baixa resolução podem ter falhas. Em escaneados, confira com atenção e-mails e dados dentro de tabelas: o OCR costuma ler o "@" errado.
+- Na cópia do PDF, a verificação final relê por OCR as páginas que usaram OCR na análise, buscando dados identificados e marcados para substituição. Se encontrar possível texto original ou se a releitura não retornar texto, avisa a página sem mostrar o dado. Isso não verifica todas as imagens nem substitui a revisão visual.
 - Cópias de planilhas podem perder gráficos e imagens (limitação da biblioteca openpyxl).
 - Anonimizar com código numerado é, tecnicamente, **pseudonimização**: quem tiver o relatório consegue reverter. Para fins da LGPD (art. 12 e art. 13, § 4º), guarde o relatório separado e protegido, ou não o gere.
 
