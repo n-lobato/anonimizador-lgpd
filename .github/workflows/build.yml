@@ -122,6 +122,11 @@ jobs:
           if (Test-Path "$env:APPDATA\AnonimizadorLGPD") { throw "Desinstalação deixou as configurações para trás" }
           Write-Output "Instalar e desinstalar: OK"
 
+      - name: Testar atualização da versão 1.4.2 no Windows
+        shell: pwsh
+        run: |
+          ./build/testar_upgrade_windows.ps1 -InstaladorNovo ./AnonimizadorLGPD-windows-instalador.exe -VersaoEsperada "$env:VERSAO"
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pacote-windows
@@ -382,6 +387,11 @@ jobs:
           **Atestado de origem:** cada pacote tem um atestado assinado pelo GitHub de que foi gerado por este workflow. Para conferir: \`gh attestation verify NOME_DO_ARQUIVO -R n-lobato/anonimizador-lgpd\`
           NOTAS
           sed -i 's/^          //' ../notas.md
+          MUDANCAS="../docs/releases/$VERSAO.md"
+          if [ -f "$MUDANCAS" ]; then
+            { cat "$MUDANCAS"; printf '\n'; cat ../notas.md; } > ../notas-completas.md
+            mv ../notas-completas.md ../notas.md
+          fi
           cat ../notas.md
           ls -la
 

@@ -15,6 +15,7 @@ build/*
 !build/build_linux.sh
 !build/linux/
 !build/testar_pacote.py
+!build/testar_upgrade_windows.ps1
 !build/comparar_medicoes.py
 !build/coletar_licencas.py
 !build/captura_janela.py
