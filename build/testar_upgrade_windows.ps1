@@ -63,7 +63,7 @@ try {
     if ($texto -match '529\.982|Pedro|Projeto Horizonte' -or $texto -notmatch 'Requerente:') {
         throw 'A cópia não preservou o texto de controle ou não aplicou as substituições esperadas.'
     }
-    Write-Output "Atualização 1.4.2 -> $VersaoEsperada: instalação, preferências e anonimização verificadas."
+    Write-Output "Atualização 1.4.2 -> $($VersaoEsperada): instalação, preferências e anonimização verificadas."
 } finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force
 }
