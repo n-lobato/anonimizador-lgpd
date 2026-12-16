@@ -403,7 +403,8 @@ def test_pdf_tarja_remove_texto(tmp_path):
 
 
 @precisa_pdf
-def test_pdf_digitalizado_com_ocr(tmp_path):
+def test_pdf_digitalizado_com_ocr(tmp_path, monkeypatch):
+    from anonimizador import processador
     from anonimizador.formatos.ocr import localizar_tessdata
     if not localizar_tessdata("por"):
         pytest.skip("dados do Tesseract (por.traineddata) não encontrados")
@@ -421,7 +422,16 @@ def test_pdf_digitalizado_com_ocr(tmp_path):
     f = tmp_path / "escaneado.pdf"
     scan.save(f)
 
+    chamadas = []
+    procurar = processador.procurar_pdf_ocr
+
+    def conferir(destino, registro, opcoes, paginas, cancelado):
+        chamadas.append((destino, paginas))
+        return procurar(destino, registro, opcoes, paginas, cancelado)
+
+    monkeypatch.setattr(processador, "procurar_pdf_ocr", conferir)
     s = _rodar([f, img])
+    assert chamadas == [(s.arquivos[0].saida, [0])]
     for a in s.arquivos:
         assert not a.erro, a.erro
     out = fitz.open(s.arquivos[0].saida)
@@ -434,6 +444,116 @@ def test_pdf_digitalizado_com_ocr(tmp_path):
     trecho = pagina.get_pixmap(dpi=72, clip=fitz.Rect(60, 100, 150, 125))
     assert min(trecho.samples) < 100
     assert s.arquivos[1].saida.suffix == ".png"
+    assert not any("releitura final por OCR" in av for av in s.arquivos[0].avisos)
+
+
+@precisa_pdf
+@pytest.mark.parametrize("rotacao", [0, 90, 180, 270])
+def test_pdf_digitalizado_girado_anonimiza_e_preserva_a_orientacao(tmp_path, rotacao):
+    from anonimizador.formatos.ocr import localizar_tessdata
+
+    if not localizar_tessdata("por"):
+        pytest.skip("dados do Tesseract (por.traineddata) não encontrados")
+    nome, cpf = "Maria Aparecida Souza", "529.982.247-25"
+    caminho = tmp_path / "escaneado.pdf"
+    with fitz.open() as desenho, fitz.open() as doc:
+        pg = desenho.new_page(width=510, height=540)
+        pg.insert_text((55, 120), f"Requerente: {nome}", fontsize=24)
+        pg.insert_text((55, 185), f"CPF {cpf}", fontsize=24)
+        pg.insert_text((55, 240), "Texto de controle da revisão", fontsize=24)
+        scan = doc.new_page(width=510, height=540)
+        scan.insert_image(scan.rect, pixmap=pg.get_pixmap(dpi=200))
+        scan.set_rotation(rotacao)
+        doc.save(caminho)
+
+    s = _rodar([caminho])
+    arq = s.arquivos[0]
+    assert not arq.erro, arq.erro
+    assert {"PESSOA", "CPF"} <= {e.tipo for e in s.registro.entidades.values() if e.ativo}
+    with fitz.open(arq.saida) as doc:
+        pg = doc[0]
+        assert pg.rotation == rotacao
+        # Confira os pixels da cópia com o texto na posição de leitura.
+        pg.set_rotation(0)
+        tp = pg.get_textpage_ocr(language="por", dpi=300, full=True,
+                                 tessdata=localizar_tessdata("por"))
+        texto = pg.get_text(textpage=tp).casefold()
+        assert "texto de controle" in texto
+        assert "aparecida" not in texto and "529.982" not in texto
+    with fitz.open(caminho) as doc:
+        assert doc[0].rotation == rotacao
+
+
+@precisa_pdf
+def test_pdf_digitalizado_girado_sem_texto_gera_alerta(tmp_path):
+    from anonimizador.formatos.ocr import localizar_tessdata
+
+    if not localizar_tessdata("por"):
+        pytest.skip("dados do Tesseract (por.traineddata) não encontrados")
+    caminho = tmp_path / "sem-texto.pdf"
+    with fitz.open() as desenho, fitz.open() as doc:
+        pg = desenho.new_page(width=240, height=280)
+        scan = doc.new_page(width=240, height=280)
+        scan.insert_image(scan.rect, pixmap=pg.get_pixmap(dpi=150))
+        scan.set_rotation(90)
+        doc.save(caminho)
+
+    s = _rodar([caminho])
+    arq = s.arquivos[0]
+    assert arq.saida and arq.saida.exists()
+    assert any(av.startswith("ATENÇÃO:") and "página 1" in av for av in arq.avisos)
+
+
+@precisa_pdf
+def test_releitura_pdf_sinaliza_texto_visivel_sem_expor_o_dado(tmp_path):
+    from anonimizador.formatos.ocr import localizar_tessdata
+    from anonimizador.residuos import procurar_pdf_ocr
+
+    if not localizar_tessdata("por"):
+        pytest.skip("dados do Tesseract (por.traineddata) não encontrados")
+    dado = "Maria Aparecida Souza"
+    origem = tmp_path / "original.pdf"
+    _pdf_texto(origem, [f"Requerente: {dado}"])
+    sessao = Sessao(Configuracao(), Termos())
+    sessao.carregar([origem])
+    sessao.analisar()
+    assert any(e.tipo == "PESSOA" for e in sessao.registro.entidades.values())
+
+    copia = tmp_path / "copia.pdf"
+    with fitz.open() as desenho, fitz.open() as doc:
+        pg = desenho.new_page(width=420, height=200)
+        pg.insert_text((40, 105), dado.upper(), fontsize=26)
+        doc.new_page(width=420, height=200)
+        raster = doc.new_page(width=420, height=200)
+        raster.insert_image(raster.rect, pixmap=pg.get_pixmap(dpi=200))
+        doc.save(copia)
+
+    with fitz.open(copia) as doc:
+        assert not doc[1].get_text()
+    avisos = procurar_pdf_ocr(copia, sessao.registro, sessao.cfg.opcoes_formato(), [1])
+    assert len(avisos) == 1 and "página 2" in avisos[0] and "possível dado original" in avisos[0]
+    assert dado.casefold() not in avisos[0].casefold()
+
+
+@precisa_pdf
+def test_releitura_pdf_falha_sem_expor_detalhes(tmp_path, monkeypatch):
+    from anonimizador.formatos import pdf
+    from anonimizador.residuos import procurar_pdf_ocr
+
+    origem = tmp_path / "original.pdf"
+    _pdf_texto(origem, ["CPF 529.982.247-25"])
+    sessao = Sessao(Configuracao(), Termos())
+    sessao.carregar([origem])
+    sessao.analisar()
+
+    def falhar(*args):
+        raise RuntimeError("trecho privado")
+
+    monkeypatch.setattr(pdf, "reler_pagina_ocr", falhar)
+    aviso, = procurar_pdf_ocr(origem, sessao.registro, sessao.cfg.opcoes_formato(), [0])
+    assert "ATENÇÃO" in aviso and "página 1" in aviso
+    assert "trecho privado" not in aviso
+    assert origem.exists()
 
 
 @precisa_pdf

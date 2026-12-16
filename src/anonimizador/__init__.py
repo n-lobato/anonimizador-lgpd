@@ -1,5 +1,5 @@
 """Anonimizador LGPD: remove dados pessoais de documentos, localmente."""
 
-__version__ = "1.4.3"
+__version__ = "1.4.4"
 NOME_APP = "Anonimizador LGPD"
 AUTOR = "n-lobato"

@@ -69,13 +69,34 @@ def _textpage_ocr(page, opcoes: Opcoes, completo: bool):
     if not pasta:
         raise ErroFormato("OCR indisponível: dados do idioma português (por.traineddata) não encontrados.")
     _conferir_motor(pasta, opcoes.idioma_ocr)
+    # A rotação de exibição do PDF não muda as coordenadas usadas na tarja.
+    # Leia a página nesse mesmo sistema e preserve a orientação do documento.
+    rotacao = page.rotation
+    if rotacao:
+        page.set_rotation(0)
     try:
-        return page.get_textpage_ocr(language=opcoes.idioma_ocr, dpi=opcoes.dpi_ocr,
-                                     full=completo, tessdata=pasta)
-    except TypeError:  # versões antigas do PyMuPDF sem o parâmetro tessdata
-        import os
-        os.environ["TESSDATA_PREFIX"] = pasta
-        return page.get_textpage_ocr(language=opcoes.idioma_ocr, dpi=opcoes.dpi_ocr, full=completo)
+        try:
+            return page.get_textpage_ocr(language=opcoes.idioma_ocr, dpi=opcoes.dpi_ocr,
+                                         full=completo, tessdata=pasta)
+        except TypeError:  # versões antigas do PyMuPDF sem o parâmetro tessdata
+            import os
+            os.environ["TESSDATA_PREFIX"] = pasta
+            return page.get_textpage_ocr(language=opcoes.idioma_ocr, dpi=opcoes.dpi_ocr, full=completo)
+    finally:
+        if rotacao:
+            page.set_rotation(rotacao)
+
+
+def reler_pagina_ocr(page, opcoes: Opcoes) -> str:
+    """Lê os pixels renderizados da cópia, sem confiar na camada de texto."""
+    from math import ceil
+
+    from .limites import PIXELS_MAX
+    escala = opcoes.dpi_ocr / 72
+    if ceil(page.rect.width * escala) * ceil(page.rect.height * escala) > PIXELS_MAX:
+        raise ErroFormato("página grande demais para a releitura por OCR.")
+    tp = _textpage_ocr(page, opcoes, completo=True)
+    return page.get_text("text", textpage=tp)
 
 
 def _texto_da_pagina(page, opcoes: Opcoes, avisos: list[str], numero: int,
@@ -92,11 +113,11 @@ def _texto_da_pagina(page, opcoes: Opcoes, avisos: list[str], numero: int,
                 tp = _textpage_ocr(page, opcoes, completo=digitalizada or sempre_ocr)
                 usou_ocr = True
             except ErroFormato as e:
-                avisos.append(f"Página {numero}: {e}")
-            except Exception as e:  # erro do motor de OCR
-                avisos.append(f"Página {numero}: falha no OCR ({e}).")
+                avisos.append(f"ATENÇÃO: não foi possível ler a página {numero} por OCR. {e}")
+            except Exception:  # erro do motor de OCR
+                avisos.append(f"ATENÇÃO: falha no OCR da página {numero}. Revise a imagem.")
         elif digitalizada:
-            avisos.append(f"Página {numero} parece digitalizada (imagem) e o OCR está desligado: "
+            avisos.append(f"ATENÇÃO: a página {numero} parece digitalizada (imagem) e o OCR está desligado: "
                           "dados nessa página NÃO foram anonimizados.")
     if tp is not None:
         dados = page.get_text("rawdict", textpage=tp)
@@ -126,7 +147,8 @@ def _texto_da_pagina(page, opcoes: Opcoes, avisos: list[str], numero: int,
             texto_final.append(sub)
             caixas_final.append(cx)
     if usou_ocr and not "".join(texto_final).strip():
-        avisos.append(f"Página {numero}: o OCR não reconheceu texto.")
+        avisos.append(f"ATENÇÃO: o OCR não reconheceu texto na página {numero}. "
+                      "Revise a imagem antes de compartilhar.")
     return PaginaTexto("".join(texto_final), caixas_final, usou_ocr)
 
 
